@@ -1,0 +1,33 @@
+{
+  "name": "nigeriajets-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.0.1",
+    "express-rate-limit": "^8.3.2",
+    "express-session": "^1.19.0",
+    "jsonwebtoken": "^9.0.3",
+    "memorystore": "^1.6.7",
+    "mysql2": "^3.22.2",
+    "nanoid": "^5.0.9",
+    "nodemailer": "^8.0.5",
+    "passport": "^0.7.0",
+    "passport-local": "^1.0.0",
+    "pdfkit": "^0.18.0",
+    "ws": "^8.18.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}
