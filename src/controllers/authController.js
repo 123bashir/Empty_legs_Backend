@@ -85,18 +85,13 @@ export const verifyOTP = async (req, res) => {
 
       const token = generateToken(userId, 'Client');
 
-      res.cookie('token', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 30 * 24 * 60 * 60 * 1000,
-      });
-
       res.status(201).json({
+        token,
         id: userId,
         full_name: user.full_name,
         email: user.email,
         role: 'Client',
+        is_frozen: 0
       });
     } catch (err) {
       await conn.rollback();
@@ -128,18 +123,13 @@ export const login = async (req, res) => {
 
     const token = generateToken(user.id, user.role);
 
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 30 * 24 * 60 * 60 * 1000,
-    });
-
     res.json({
+      token,
       id: user.id,
       full_name: user.full_name,
       email: user.email,
       role: user.role,
+      is_frozen: user.is_frozen
     });
   } catch (error) {
     console.error('Login Error:', error);
@@ -148,17 +138,23 @@ export const login = async (req, res) => {
 };
 
 export const logout = (req, res) => {
-  res.cookie('token', '', {
-    httpOnly: true,
-    expires: new Date(0),
-  });
   res.status(200).json({ message: 'Logged out successfully' });
 };
 
 export const getMe = async (req, res) => {
   try {
+    if (req.user.role === 'Admin' || req.user.role === 'SuperAdmin') {
+      const [admins] = await pool.query(
+        'SELECT id, full_name, email, role, phone, photo_url, created_at FROM admins WHERE id = ?',
+        [req.user.id]
+      );
+      if (admins.length > 0) {
+        return res.json({ success: true, user: admins[0] });
+      }
+    }
+
     const [users] = await pool.query(
-      'SELECT id, full_name, email, phone_number, role, created_at FROM users WHERE id = ?',
+      'SELECT id, full_name, email, phone_number, role, is_frozen, created_at FROM users WHERE id = ?',
       [req.user.id]
     );
     if (users.length === 0) {
@@ -181,7 +177,7 @@ export const updateMe = async (req, res) => {
     );
 
     const [users] = await pool.query(
-      'SELECT id, full_name, email, phone_number, role, created_at FROM users WHERE id = ?',
+      'SELECT id, full_name, email, phone_number, role, is_frozen, created_at FROM users WHERE id = ?',
       [req.user.id]
     );
 
@@ -248,3 +244,41 @@ export const resetPassword = async (req, res) => {
     res.status(500).json({ message: 'Server Error' });
   }
 };
+
+export const adminLogin = async (req, res) => {
+  const { email, password } = req.body;
+
+  try {
+    const [admins] = await pool.query('SELECT * FROM admins WHERE email = ?', [email]);
+    if (admins.length === 0) {
+      return res.status(401).json({ message: 'Invalid admin credentials' });
+    }
+
+    const admin = admins[0];
+
+    const isMatch = await bcrypt.compare(password, admin.password_hash);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Invalid admin credentials' });
+    }
+
+    const token = generateToken(admin.id, admin.role);
+
+    res.json({
+      success: true,
+      message: 'Login successful',
+      user: {
+        token,
+        id: admin.id,
+        full_name: admin.full_name,
+        email: admin.email,
+        role: admin.role,
+        phone: admin.phone,
+        photo_url: admin.photo_url
+      }
+    });
+  } catch (error) {
+    console.error('Admin Login Error:', error);
+    res.status(500).json({ message: 'Server Error' });
+  }
+};
+

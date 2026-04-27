@@ -91,7 +91,7 @@ router.get('/:id/view', async (req, res) => {
         <div class="container">
           <div class="header">
             <div class="brand">
-              <h1>NigeriaJets</h1>
+              <h1>Empty Legs Flight</h1>
               <p>Private Aviation Brokerage</p>
             </div>
             <div class="details">
@@ -133,13 +133,13 @@ router.get('/:id/view', async (req, res) => {
             <strong>Payment Instructions:</strong><br>
             Please make bank transfer to:<br>
             Bank: Nigeria Central Bank<br>
-            Account Name: NigeriaJets Ltd<br>
+            Account Name: Empty Legs Flight Ltd<br>
             Account Number: 0123456789<br>
             Reference: INV-${inv.id}
           </div>
 
           <div class="footer">
-            NigeriaJets · Lagos · Abuja · Port Harcourt · London · Dubai<br>
+            Empty Legs Flight · Lagos · Abuja · Port Harcourt · London · Dubai<br>
             Thank you for flying with us.
           </div>
         </div>

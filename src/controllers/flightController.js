@@ -8,10 +8,10 @@ export const searchFlights = async (req, res) => {
     let query = `
       SELECT 
         f.id,
-        da.city_name as fromCity,
-        da.iata_code as fromCode,
-        aa.city_name as toCity,
-        aa.iata_code as toCode,
+        COALESCE(f.departure_airport_name, da.city_name, f.departure_airport_code) as fromCity,
+        f.departure_airport_code as fromCode,
+        COALESCE(f.arrival_airport_name, aa.city_name, f.arrival_airport_code) as toCity,
+        f.arrival_airport_code as toCode,
         f.departure_window_start as dateISO,
         DATE_FORMAT(f.departure_window_start, '%b %d, %Y') as dateLabel,
         DATE_FORMAT(f.departure_window_end, '%b %d, %Y') as dateEndLabel,
@@ -19,16 +19,18 @@ export const searchFlights = async (req, res) => {
         at.capacity as seats,
         f.discount_percentage as discountPct,
         CAST(f.base_price * (1 - f.discount_percentage / 100) AS UNSIGNED) as estimatedPriceUsd,
-        da.scope = 'International' as intl,
+        COALESCE(da.scope, 'Local') = 'International' as intl,
         'Departure' as flightType,
-        'NigeriaJets' as operator,
+        'Empty Legs Flight' as operator,
         f.status
       FROM flights f
-      JOIN airports da ON f.departure_airport_code = da.iata_code
-      JOIN airports aa ON f.arrival_airport_code = aa.iata_code
+      LEFT JOIN airports da ON f.departure_airport_code = da.iata_code
+      LEFT JOIN airports aa ON f.arrival_airport_code = aa.iata_code
       LEFT JOIN aircraft a ON f.aircraft_id = a.id
       LEFT JOIN aircraft_types at ON a.aircraft_type_id = at.id
-      WHERE f.status = 'Available'
+      LEFT JOIN operator_profiles op ON a.operator_id = op.id
+      LEFT JOIN users u_op ON op.user_id = u_op.id
+      WHERE f.status = 'Available' AND (u_op.is_frozen IS NULL OR u_op.is_frozen = 0)
     `;
 
     const params = [];
@@ -58,7 +60,7 @@ export const searchFlights = async (req, res) => {
       params.push(searchQ, searchQ, searchQ, searchQ, searchQ, searchQ, searchQ);
     }
 
-    query += ` ORDER BY f.departure_window_start ASC`;
+    query += ` ORDER BY f.created_at DESC`;
 
     const [rows] = await pool.query(query, params);
     res.json(rows);
@@ -85,19 +87,19 @@ export const getFlight = async (req, res) => {
     const query = `
       SELECT 
         f.*,
-        da.city_name as fromCity,
-        da.airport_name as fromAirport,
-        da.country as fromCountry,
-        aa.city_name as toCity,
-        aa.airport_name as toAirport,
-        aa.country as toCountry,
+        COALESCE(f.departure_airport_name, da.city_name, f.departure_airport_code) as fromCity,
+        COALESCE(f.departure_airport_name, da.airport_name, 'Unknown Airport') as fromAirport,
+        COALESCE(da.country, 'Unknown') as fromCountry,
+        COALESCE(f.arrival_airport_name, aa.city_name, f.arrival_airport_code) as toCity,
+        COALESCE(f.arrival_airport_name, aa.airport_name, 'Unknown Airport') as toAirport,
+        COALESCE(f.country, aa.country, 'Unknown') as toCountry,
         at.model_name as aircraftName,
         at.category as aircraftTier,
         at.capacity as aircraftSeats,
         at.manufacturer as aircraftManufacturer
       FROM flights f
-      JOIN airports da ON f.departure_airport_code = da.iata_code
-      JOIN airports aa ON f.arrival_airport_code = aa.iata_code
+      LEFT JOIN airports da ON f.departure_airport_code = da.iata_code
+      LEFT JOIN airports aa ON f.arrival_airport_code = aa.iata_code
       LEFT JOIN aircraft a ON f.aircraft_id = a.id
       LEFT JOIN aircraft_types at ON a.aircraft_type_id = at.id
       WHERE f.id = ?

@@ -17,7 +17,9 @@ router.get('/', async (req, res) => {
         a.iata_code as baseCode,
         a.country as country
       FROM operator_profiles op
+      JOIN users u ON op.user_id = u.id
       LEFT JOIN airports a ON op.base_airport_code = a.iata_code
+      WHERE u.is_frozen = 0
     `);
 
     const formatted = rows.map(r => ({
@@ -52,7 +54,9 @@ router.get('/:slug', async (req, res) => {
         a.iata_code as baseCode,
         a.country as country
       FROM operator_profiles op
+      JOIN users u ON op.user_id = u.id
       LEFT JOIN airports a ON op.base_airport_code = a.iata_code
+      WHERE u.is_frozen = 0
       HAVING slug = ?
     `, [slug]);
 
